@@ -1,0 +1,38 @@
+name: Keep-Alive Supabase (Evita pausa por inatividade)
+
+on:
+  schedule:
+    # Executa a cada 3 dias às 12:00 UTC (09:00 horário de Brasília)
+    - cron: "0 12 */3 * *"
+  workflow_dispatch:
+
+jobs:
+  ping-supabase:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Configurar Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Instalar driver PostgreSQL (psycopg)
+        run: pip install "psycopg[binary]>=3.2.0"
+
+      - name: Executar SELECT 1 no Supabase
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          python -c "
+          import os, sys, psycopg
+          dsn = os.environ.get('DATABASE_URL', '').strip()
+          if not dsn:
+              print('Secret DATABASE_URL não configurado em Settings -> Secrets -> Actions.')
+              sys.exit(0)
+          if 'sslmode=' not in dsn:
+              dsn += ('&' if '?' in dsn else '?') + 'sslmode=require'
+          with psycopg.connect(dsn, connect_timeout=15) as conn:
+              with conn.cursor() as cur:
+                  cur.execute('SELECT NOW(), COUNT(*) FROM public.usuarios;')
+                  row = cur.fetchone()
+                  print('Supabase ativo! Timestamp:', row[0], '| Usuários:', row[1])
+          "

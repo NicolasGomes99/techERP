@@ -2,6 +2,9 @@
 
 Projeto prático da disciplina **Sistemas de Informação e Tecnologias (UFAPE — 2026.2)**, ministrada pelo **Prof. Dr. Assuero Fonseca Ximenes**.
 
+- **Aplicação publicada (Streamlit Community Cloud):** https://techerp-sit-ufape.streamlit.app/
+- **Repositório oficial:** https://github.com/NicolasGomes99/techERP
+
 O **TechERP** implementa a camada operacional (1ª VA — release `v1.0`) de uma **Loja de Informática e Assistência Técnica Especializada (PCs, Notebooks e Smartphones)**, com módulos integrados, persistência transacional em PostgreSQL (Supabase), autenticação corporativa via conta Google (`st.login()` / OIDC) com controle de acesso por perfil (RBAC) e geração de base histórica estruturada para a camada de Business Intelligence da 2ª VA (`v2.0`).
 
 ---
@@ -9,7 +12,7 @@ O **TechERP** implementa a camada operacional (1ª VA — release `v1.0`) de uma
 ## Módulos Implementados (`v1.0`)
 
 1. **Autenticação & RBAC (`src/auth.py`, `usuarios.py`):** Login com Google OIDC nativo do Streamlit + controle estrito contra a tabela `usuarios` (`ADMIN`, `TECNICO`, `VENDEDOR`, `FINANCEIRO`), registrando `ultimo_acesso` e rastreabilidade de usuário em todas as operações.
-2. **Cadastros Base (`cadastros.py`):** CRUD completo de Clientes (PF/PJ, bairro/cidade, origem de captação), Equipamentos dos Clientes, Fornecedores, Produtos/Peças e Catálogo de Serviços Técnicos.
+2. **Cadastros Base (`clientes.py`, `fornecedores.py`, `servicos.py` e `estoque.py`):** CRUD completo em páginas dedicadas com edição em modais para Clientes (PF/PJ, bairro/cidade, origem de captação), Equipamentos dos Clientes, Fornecedores, Produtos/Peças e Catálogo de Serviços Técnicos.
 3. **Compras (`compras.py`):** Pedidos junto a fornecedores. Ao confirmar o recebimento (`PENDENTE → RECEBIDA`), atualiza o saldo com **Custo Médio Ponderado (CMP)**, grava movimentação `ENTRADA` no estoque e gera automaticamente o título `PAGAR` (`FORNECEDOR_COMPRA`) no Financeiro.
 4. **Vendas & Orçamentos (`vendas.py`):** Orçamentos de balcão (sem impacto em estoque) conversíveis em vendas concluídas, vendas diretas com validação transacional de saldo (`SELECT ... FOR UPDATE`), congelamento de custo histórico (`custo_unitario_historico`), geração automática de `RECEBER`, estorno automático em cancelamentos e **emissão de comprovante em PDF**.
 5. **Operacional — Ordens de Serviço (`ordens_servico.py`):** Ciclo completo de bancada (`ABERTA → EM_ORCAMENTO → AGUARDANDO_APROVACAO → APROVADA_EM_REPARO → CONCLUIDA → ENTREGUE`), suporte a acionamento de **Garantia** com vínculo à OS de origem, baixa automática de peças na aprovação do reparo (com estorno em remoções/cancelamentos), consolidação de Peças + Mão de Obra no Financeiro e **emissão de comprovante técnico em PDF**.
