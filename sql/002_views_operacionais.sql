@@ -20,12 +20,12 @@ SELECT
     lf.data_pagamento,
     lf.status AS status_armazenado,
     CASE
-        WHEN lf.status = 'PENDENTE' AND lf.data_vencimento < CURRENT_DATE THEN 'ATRASADO'
+        WHEN lf.status = 'PENDENTE' AND lf.data_vencimento < (NOW() AT TIME ZONE 'America/Recife')::date THEN 'ATRASADO'
         ELSE lf.status
     END AS status_efetivo,
     CASE
-        WHEN lf.status = 'PENDENTE' AND lf.data_vencimento < CURRENT_DATE
-            THEN (CURRENT_DATE - lf.data_vencimento)
+        WHEN lf.status = 'PENDENTE' AND lf.data_vencimento < (NOW() AT TIME ZONE 'America/Recife')::date
+            THEN ((NOW() AT TIME ZONE 'America/Recife')::date - lf.data_vencimento)
         ELSE 0
     END AS dias_atraso,
     lf.forma_pagamento,
