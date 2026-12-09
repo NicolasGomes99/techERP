@@ -5,6 +5,8 @@ Projeto prático da disciplina **Sistemas de Informação e Tecnologias (UFAPE �
 - **Aplicação publicada (Streamlit Community Cloud):** https://techerp-sit-ufape.streamlit.app/
 - **Repositório oficial:** https://github.com/NicolasGomes99/techERP
 
+> **Acesso para Avaliação (Login Google):** O controle de acesso segue política corporativa estrita (RBAC — apenas contas pré-cadastradas em `public.usuarios` têm acesso). A conta institucional do professor (**`assuero.ximenes@ufape.edu.br`**) já encontra-se previamente cadastrada com perfil **`ADMIN`** no ambiente publicado, permitindo testar livremente todos os módulos, criar novos usuários e simular os demais perfis (`TECNICO`, `VENDEDOR`, `FINANCEIRO`).
+
 O **TechERP** implementa a camada operacional (1ª VA — release `v1.0`) de uma **Loja de Informática e Assistência Técnica Especializada (PCs, Notebooks e Smartphones)**, com módulos integrados, persistência transacional em PostgreSQL (Supabase), autenticação corporativa via conta Google (`st.login()` / OIDC) com controle de acesso por perfil (RBAC) e geração de base histórica estruturada para a camada de Business Intelligence da 2ª VA (`v2.0`).
 
 ---
