@@ -1,35 +1,35 @@
-name: Keep-Alive Supabase (Evita pausa por inatividade)
+name: Keep-Alive TechERP (Supabase + Streamlit)
 
 on:
   schedule:
-    # Executa 2 vezes por dia (09:00 e 21:00 UTC) para manter atividade diária real no plano Free
+    # Executa 2 vezes por dia (09:00 e 21:00 UTC) mantendo Supabase e Streamlit ativos
     - cron: "0 9,21 * * *"
   workflow_dispatch:
 
 jobs:
   ping-supabase:
+    name: Keep-Alive Supabase (PostgreSQL + Gateway)
     runs-on: ubuntu-latest
     steps:
-      - name: Configurar Python 3.12
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-
       - name: Instalar driver PostgreSQL (psycopg)
-        run: pip install "psycopg[binary]>=3.2.0"
+        run: |
+          python3 -m venv /tmp/ka-venv
+          /tmp/ka-venv/bin/pip install --quiet "psycopg[binary]>=3.2.0"
 
       - name: Executar atividade real de leitura e heartbeat no Supabase
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: |
-          python -c "
-          import os, sys, psycopg
+          /tmp/ka-venv/bin/python -c "
+          import os, sys, urllib.request, urllib.error, psycopg
+
           dsn = os.environ.get('DATABASE_URL', '').strip()
           if not dsn:
               print('ERRO: Secret DATABASE_URL não configurado em Settings -> Secrets -> Actions.')
               sys.exit(1)
           if 'sslmode=' not in dsn:
               dsn += ('&' if '?' in dsn else '?') + 'sslmode=require'
+
           with psycopg.connect(dsn, connect_timeout=20, prepare_threshold=None) as conn:
               with conn.cursor() as cur:
                   cur.execute('''
@@ -59,4 +59,54 @@ jobs:
                   n_fin = cur.fetchone()[0]
                   conn.commit()
                   print(f'Supabase ativo! Heartbeat #{hb[1]} em {hb[0]} | users={n_users}, os={n_os}, prod={n_prod}, fin={n_fin}')
+
+          # Ping leve no API Gateway do projeto (não falha em 401 esperado sem apikey)
+          try:
+              req = urllib.request.Request('https://iffbayfricvacdntuzln.supabase.co/rest/v1/', method='GET')
+              with urllib.request.urlopen(req, timeout=10) as resp:
+                  print('Gateway Supabase HTTP:', resp.status)
+          except urllib.error.HTTPError as err:
+              print('Gateway Supabase alcançável (HTTP', err.code, ')')
+          "
+
+  ping-streamlit:
+    name: Keep-Alive Streamlit Community Cloud
+    runs-on: ubuntu-latest
+    needs: ping-supabase
+    steps:
+      - name: Instalar Playwright + Chromium headless
+        run: |
+          python3 -m venv /tmp/pw-venv
+          /tmp/pw-venv/bin/pip install --quiet playwright
+          /tmp/pw-venv/bin/playwright install chromium
+
+      - name: Visitar e acordar TechERP no Streamlit Cloud
+        run: |
+          /tmp/pw-venv/bin/python -c "
+          import time
+          from playwright.sync_api import sync_playwright
+
+          URL = 'https://techerp-sit-ufape.streamlit.app/'
+          with sync_playwright() as p:
+              browser = p.chromium.launch(headless=True)
+              context = browser.new_context(viewport={'width': 1280, 'height': 800})
+              page = context.new_page()
+              print('Abrindo:', URL)
+              page.goto(URL, wait_until='domcontentloaded', timeout=60000)
+              page.wait_for_timeout(8000)
+
+              # Se o app estiver hibernado no Streamlit Cloud, clica no botão de acordar
+              wake_btn = page.locator(\"button:has-text('Yes, get this app back up')\")
+              if wake_btn.count() > 0:
+                  print('App em sleep detectado — clicando para acordar...')
+                  wake_btn.first.click()
+                  page.wait_for_timeout(35000)
+              else:
+                  print('App já acordado!')
+
+              # Aguarda renderização e mantém sessão WebSocket ativa por alguns segundos
+              page.wait_for_timeout(12000)
+              print('Título carregado:', page.title())
+              browser.close()
+              print('Keep-Alive do Streamlit concluído com sucesso!')
           "
