@@ -2,8 +2,8 @@ name: Keep-Alive Supabase (Evita pausa por inatividade)
 
 on:
   schedule:
-    # Executa a cada 3 dias às 12:00 UTC (09:00 horário de Brasília)
-    - cron: "0 12 */3 * *"
+    # Executa 2 vezes por dia (09:00 e 21:00 UTC) para manter atividade diária real no plano Free
+    - cron: "0 9,21 * * *"
   workflow_dispatch:
 
 jobs:
@@ -18,7 +18,7 @@ jobs:
       - name: Instalar driver PostgreSQL (psycopg)
         run: pip install "psycopg[binary]>=3.2.0"
 
-      - name: Executar SELECT 1 no Supabase
+      - name: Executar atividade real de leitura e heartbeat no Supabase
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: |
@@ -26,13 +26,37 @@ jobs:
           import os, sys, psycopg
           dsn = os.environ.get('DATABASE_URL', '').strip()
           if not dsn:
-              print('Secret DATABASE_URL não configurado em Settings -> Secrets -> Actions.')
-              sys.exit(0)
+              print('ERRO: Secret DATABASE_URL não configurado em Settings -> Secrets -> Actions.')
+              sys.exit(1)
           if 'sslmode=' not in dsn:
               dsn += ('&' if '?' in dsn else '?') + 'sslmode=require'
-          with psycopg.connect(dsn, connect_timeout=15) as conn:
+          with psycopg.connect(dsn, connect_timeout=20, prepare_threshold=None) as conn:
               with conn.cursor() as cur:
-                  cur.execute('SELECT NOW(), COUNT(*) FROM public.usuarios;')
-                  row = cur.fetchone()
-                  print('Supabase ativo! Timestamp:', row[0], '| Usuários:', row[1])
+                  cur.execute('''
+                      CREATE TABLE IF NOT EXISTS public.system_heartbeat (
+                          id INTEGER PRIMARY KEY,
+                          last_ping TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                          ping_count BIGINT NOT NULL DEFAULT 0
+                      );
+                  ''')
+                  cur.execute('ALTER TABLE public.system_heartbeat ENABLE ROW LEVEL SECURITY;')
+                  cur.execute('''
+                      INSERT INTO public.system_heartbeat (id, last_ping, ping_count)
+                      VALUES (1, NOW(), 1)
+                      ON CONFLICT (id) DO UPDATE
+                      SET last_ping = NOW(),
+                          ping_count = public.system_heartbeat.ping_count + 1
+                      RETURNING last_ping, ping_count;
+                  ''')
+                  hb = cur.fetchone()
+                  cur.execute('SELECT COUNT(*) FROM public.usuarios;')
+                  n_users = cur.fetchone()[0]
+                  cur.execute('SELECT COUNT(*) FROM public.ordens_servico;')
+                  n_os = cur.fetchone()[0]
+                  cur.execute('SELECT COUNT(*) FROM public.vw_estoque_posicao;')
+                  n_prod = cur.fetchone()[0]
+                  cur.execute('SELECT COUNT(*) FROM public.vw_lancamentos_financeiros;')
+                  n_fin = cur.fetchone()[0]
+                  conn.commit()
+                  print(f'Supabase ativo! Heartbeat #{hb[1]} em {hb[0]} | users={n_users}, os={n_os}, prod={n_prod}, fin={n_fin}')
           "
